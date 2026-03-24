@@ -27,19 +27,120 @@ require('./cron/breachCheck.cron');
 
 // ================== ROUTES ==================
 
-// existing contact route
+// contact route
 const contactRoute = require('./routes/contact');
 app.use('/api/contact', contactRoute);
 
-// new breach monitoring route
+// breach monitoring route
 const breachRoutes = require('./routes/breach.routes');
 app.use('/api', breachRoutes);
+
+// cyber news route
+const cyberNews = require("./routes/cyberNews");
+app.use("/api", cyberNews);
+
+// attack trends route
+const attackTrends = require("./routes/attackTrends");
+app.use("/api/attack-trends", attackTrends);
+
+// =================================================
+// 🔥 ABUSEIPDB CYBER ATTACK FEED (From Remote)
+// =================================================
+let cachedAttacks = [];
+let lastFetch = 0;
+
+app.get('/api/attacks', async (req, res) => {
+  const now = Date.now();
+  if (cachedAttacks.length && now - lastFetch < 6 * 60 * 60 * 1000) {
+    return res.json(cachedAttacks);
+  }
+
+  let abuseData = [];
+  let threatData = [];
+
+  try {
+    try {
+      const abuseResp = await axios.get(
+        "https://api.abuseipdb.com/api/v2/blacklist",
+        {
+          headers: {
+            Key: process.env.ABUSEIPDB_API_KEY,
+            Accept: "application/json"
+          },
+          params: {
+            confidenceMinimum: 75,
+            limit: 50
+          }
+        }
+      );
+      abuseData = abuseResp.data.data.map((ip, index) => ({
+        id: `AB-${index}`,
+        type: "Malware",
+        severity: ip.abuseConfidenceScore > 90 ? "critical" : "medium",
+        country: ip.countryCode || "US",
+        countryCode: ip.countryCode || "US",
+        timestamp: new Date(ip.lastReportedAt),
+        source: ip.ipAddress,
+        target: "Public Network",
+        description: `IP reported ${ip.totalReports} times`,
+        feed: "AbuseIPDB"
+      }));
+      console.log("AbuseIPDB attacks:", abuseData.length);
+    } catch (err) {
+      console.log("AbuseIPDB error:", err.response?.data || err.message);
+    }
+
+    try {
+      const threatResp = await axios.post(
+        "https://threatfox-api.abuse.ch/api/v1/",
+        {
+          query: "get_iocs",
+          limit: 50
+        },
+        {
+          headers: {
+            "Auth-Key": process.env.THREATFOX_API_KEY
+          }
+        }
+      );
+      threatData = (threatResp.data.data || []).map((ioc, index) => ({
+        id: `TF-${index}`,
+        type: ioc.malware || "Malware",
+        severity: "high",
+        country: "Unknown",
+        countryCode: "US",
+        timestamp: new Date(),
+        source: ioc.ioc || "Unknown",
+        target: ioc.threat_type || "Malware IOC",
+        description: ioc.malware || "ThreatFox malware IOC",
+        feed: "ThreatFox"
+      }));
+      console.log("ThreatFox attacks:", threatData.length);
+    } catch (err) {
+      console.log("ThreatFox error:", err.response?.data || err.message);
+    }
+
+    cachedAttacks = [...abuseData, ...threatData];
+    lastFetch = now;
+    if (!cachedAttacks.length) {
+      return res.json([]);
+    }
+    res.json(cachedAttacks);
+  } catch (err) {
+    console.log("Unexpected error:", err);
+    if (cachedAttacks.length) {
+      return res.json(cachedAttacks);
+    }
+    res.status(500).json({ error: "Threat feeds unavailable" });
+  }
+});
+
 
 // ================== MULTER ==================
 const upload = multer({ dest: 'uploads/' });
 
 // =================================================
-// CHAT via GROQ (unchanged)
+// CHAT via GROQ (Local)
 // =================================================
 app.post('/api/chat', async (req, res) => {
   try {
