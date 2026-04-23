@@ -255,17 +255,17 @@ app.post('/api/check-image', upload.single('image'), async (req, res) => {
     // Cleanup file
     if (fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
 
-    // Search with SerpApi (Yandex)
-    console.log('🔍 Searching with SerpApi (Yandex)...');
+    // Search with SerpApi (Google Lens)
+    console.log('🔍 Searching with SerpApi (Google Lens)...');
     const serpResp = await axios.get('https://serpapi.com/search', {
       params: {
-        engine: 'yandex_images',
+        engine: 'google_lens',
         api_key: serpKey,
         url: publicImageUrl
       }
     });
 
-    console.log(`✅ Found ${serpResp.data.image_results?.length || 0} results`);
+    console.log(`✅ Found ${serpResp.data.visual_matches?.length || 0} results`);
     return res.json({ ok: true, results: serpResp.data });
 
   } catch (err) {
@@ -280,5 +280,5 @@ const PORT = process.env.PORT || 4000;
 app.listen(PORT, () => {
   console.log(`🚀 Server running on port ${PORT}`);
   console.log(`🕒 Server Session Timestamp: ${new Date().toISOString()}`);
-  console.log(`🔧 Active Engine: YANDEX IMAGES (If you see Google, this is old code!)`);
+  console.log(`🔧 Active Engine: GOOGLE LENS via SerpApi`);
 });

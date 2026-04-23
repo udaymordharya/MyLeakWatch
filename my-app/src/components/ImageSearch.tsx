@@ -128,14 +128,35 @@ export default function ImageSearch() {
               </div>
             )}
 
-            {/* Fallback for other engine types if present */}
+            {/* Google Lens / Visual Matches Results */}
             {results.visual_matches && results.visual_matches.length > 0 && (
               <div className="mt-8">
                 <h3 className="text-xl font-semibold mb-4 text-white pl-2">🖼️ Visual Matches</h3>
-                <div className="grid grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
                   {results.visual_matches.map((m: any, i: number) => (
-                    <a key={i} href={m.link} target="_blank" className="block rounded-lg overflow-hidden border border-white/10">
-                      <img src={m.thumbnail} className="w-full h-32 object-cover" />
+                    <a
+                      key={i}
+                      href={m.link || m.source_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="group bg-white/5 border border-white/10 rounded-xl overflow-hidden hover:bg-white/10 transition-all hover:scale-[1.02] duration-300 flex flex-col"
+                    >
+                      <div className="aspect-video overflow-hidden bg-gray-900 relative">
+                        {m.thumbnail && (
+                          <img
+                            src={m.thumbnail}
+                            alt={m.title || "Result"}
+                            className="w-full h-full object-cover opacity-90 group-hover:opacity-100 transition-opacity"
+                          />
+                        )}
+                      </div>
+                      <div className="p-4 flex-1 flex flex-col">
+                        <h4 className="font-bold text-blue-300 group-hover:underline mb-1 text-sm line-clamp-2">
+                          {m.title || "Image Result"}
+                        </h4>
+                        <p className="text-xs text-gray-400 truncate mb-2">{m.domain || m.source || "External Link"}</p>
+                        {m.snippet && <p className="text-gray-500 text-xs line-clamp-2 mt-auto">{m.snippet}</p>}
+                      </div>
                     </a>
                   ))}
                 </div>
